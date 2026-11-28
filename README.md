@@ -8,7 +8,7 @@ Realidade aumentada no navegador para montar paletes e carregar caminhões. Sobr
 
 ## Funcionalidades
 
-- **Cubagem de palete:** posicione um palete virtual sobre o real. O app escolhe a posição de cada caixa, mostra uma prévia antes do toque e calcula a ocupação do volume.
+- **Cubagem de palete:** posicione um palete virtual sobre o real. O app escolhe a posição de cada caixa, mostra uma prévia antes do toque e calcula a ocupação do volume. Com **Escolher posição**, você mira onde quer a caixa, como na caçamba, e o app só confere se ela pode ficar ali.
 - **Carga da caçamba:** mire onde quer colocar a caixa. Uma posição inválida fica amarela, junto com as caixas que impedem o empilhamento, e um aviso curto diz o motivo.
 - **Caixas geradas na hora:** dimensões aleatórias, de 15 a 55 cm, com a cor definida pelo volume.
 - **Área estável:** o palete e a caçamba ficam presos ao mundo real por hit test e âncoras WebXR.
@@ -36,7 +36,7 @@ cd cg-webxr-cubing-picking
 python3 -m http.server 8000
 ```
 
-Abra <http://localhost:8000>, clique no chão para posicionar a área e arraste para girar a vista; R gira a caixa e N gera outra. Para usar o AR do celular com a versão local, rode `adb reverse tcp:8000 tcp:8000` com o celular ligado por USB e abra `localhost:8000` no Chrome dele.
+Abra <http://localhost:8000>, clique no chão para posicionar a área e arraste para girar a vista; R gira a caixa, N gera outra e P alterna, no palete, entre a sugestão e escolher a posição. Para usar o AR do celular com a versão local, rode `adb reverse tcp:8000 tcp:8000` com o celular ligado por USB e abra `localhost:8000` no Chrome dele.
 
 ## Como funciona
 
