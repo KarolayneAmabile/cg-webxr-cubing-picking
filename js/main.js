@@ -16,7 +16,7 @@ import * as THREE from '../lib/three.module.js';
 import { ARButton } from '../lib/ARButton.js';
 import { OrbitControls } from '../lib/OrbitControls.js';
 import { randomBox, describeBox, COLORS, X_LIMIT, Y_LIMIT } from './boxes.js';
-import { Container, MIN_SUPPORT } from './container.js';
+import { Container } from './container.js';
 import {
     PALLET, TRUCK, createPallet, createTruck, createBoxMesh, createGhost,
     setGhostState, setBoxHighlight, createReticle
@@ -31,11 +31,11 @@ const $ = (id) => document.getElementById(id);
 // depois de posicionada, o seu grupo 3D na cena.
 const MODES = {
     cubing: {
-        areaName: 'pallet', build: createPallet, area: null,
+        areaName: 'o palete', build: createPallet, area: null,
         container: new Container({ width: PALLET.width, depth: PALLET.depth, maxHeight: PALLET.maxLoad })
     },
     picking: {
-        areaName: 'truck bed', build: createTruck, area: null,
+        areaName: 'a caçamba', build: createTruck, area: null,
         container: new Container({ width: TRUCK.width, depth: TRUCK.depth, maxHeight: TRUCK.wall })
     }
 };
@@ -348,7 +348,7 @@ function onSelect() {
     // Primeiro toque: posiciona a área na superfície detectada.
     if (!m.area) {
         if (!inAR) updateSimReticle();   // um toque na tela pode chegar antes do próximo quadro
-        if (!reticle.visible) { toast('No surface detected yet.'); return; }
+        if (!reticle.visible) { toast('Nenhuma superfície encontrada ainda'); return; }
         if (inAR) pendingPlacement = true;   // feito no próximo quadro, com o hit test dele
         else placeArea(new THREE.Vector3().setFromMatrixPosition(reticle.matrix), null);
         return;
@@ -358,8 +358,7 @@ function onSelect() {
     if (evaluation && evaluation.ok) {
         commitBox(m, evaluation);
     } else {
-        toast(mode === 'cubing' ? 'No valid spot for this box. Try "New box".'
-                                : 'Cannot place here: ' + reasonText(evaluation));
+        toast(mode === 'cubing' ? 'Esta caixa não cabe no palete' : reasonText(evaluation));
         if (navigator.vibrate) navigator.vibrate(150);
     }
 }
@@ -385,8 +384,8 @@ function setupInput() {
         if (e.key === 'n' || e.key === 'N') newBox();
     });
 
-    // Toques nos painéis não devem virar "select" no AR.
-    for (const el of document.querySelectorAll('.panel, .toolbar'))
+    // Toques nos botões e na ajuda não devem virar "select" no AR.
+    for (const el of document.querySelectorAll('#overlay button, #help'))
         el.addEventListener('beforexrselect', (e) => e.preventDefault());
 }
 
@@ -496,23 +495,27 @@ function setupUI() {
     $('btnMove').addEventListener('click', () => { removeArea(MODES[mode]); suggestionDirty = true; updateUI(); });
     $('btnScale').addEventListener('click', toggleScale);
     $('btnExit').addEventListener('click', () => { const s = renderer.xr.getSession(); if (s) s.end(); });
-    $('panelTitle').addEventListener('click', () => document.body.classList.toggle('collapsed'));
+    $('btnHelp').addEventListener('click', () => { $('help').hidden = !$('help').hidden; });
+    $('btnCloseHelp').addEventListener('click', () => { $('help').hidden = true; });
 
+    // Legenda das cores e regra de empilhamento (só aparece na ajuda).
     const L = (v) => Math.round(v * 1000);
+    const sw = (c) => `<span class="sw" style="background:${COLORS[c].css}"></span>`;
     $('legend').innerHTML =
-        `<span class="sw" style="background:${COLORS.red.css}"></span>Red: V &gt; ${L(X_LIMIT)} L &nbsp; ` +
-        `<span class="sw" style="background:${COLORS.green.css}"></span>Green: ${L(Y_LIMIT)} L &lt; V &le; ${L(X_LIMIT)} L &nbsp; ` +
-        `<span class="sw" style="background:${COLORS.blue.css}"></span>Blue: V &le; ${L(Y_LIMIT)} L<br>` +
-        'Stacking: same color on same color · blue on green or red · green on red';
+        `${sw('red')}Vermelha: mais de ${L(X_LIMIT)} L<br>` +
+        `${sw('green')}Verde: de ${L(Y_LIMIT)} L a ${L(X_LIMIT)} L<br>` +
+        `${sw('blue')}Azul: até ${L(Y_LIMIT)} L<br>` +
+        'Empilhamento: mesma cor sobre mesma cor; azul sobre verde ou vermelha; verde sobre vermelha.';
 
+    const simText = 'No computador: clique no chão para posicionar, arraste para girar a vista, R gira a caixa e N gera outra.';
     if ('xr' in navigator) {
         navigator.xr.isSessionSupported('immersive-ar').then((ok) => {
-            $('banner').textContent = ok
-                ? 'AR is available: press START AR.'
-                : 'AR is not available on this device. Simulation mode: the mouse stands in for the camera and clicking the floor stands in for hit testing.';
+            $('support').textContent = ok
+                ? 'Toque em INICIAR AR para usar a câmera do celular.'
+                : 'Este aparelho não tem AR (é preciso Android com Chrome e ARCore). ' + simText;
         });
     } else {
-        $('banner').textContent = 'WebXR is not available (it needs HTTPS or localhost). Simulation mode: the mouse stands in for the camera.';
+        $('support').textContent = 'WebXR indisponível neste navegador (exige HTTPS). ' + simText;
     }
 }
 
@@ -543,59 +546,59 @@ function updateUI() {
     $('modeCubing').classList.toggle('active', mode === 'cubing');
     $('modePicking').classList.toggle('active', mode === 'picking');
 
+    // próxima caixa: cor, medidas e volume
     const info = describeBox(nextBox);
     $('nextSwatch').style.background = COLORS[nextBox.color].css;
-    $('nextText').textContent = `${info.dims} · ${info.liters} · ${COLORS[nextBox.color].name}` +
-        (mode === 'picking' && rotated ? ' · rotated 90°' : '');
+    $('nextText').textContent = `${info.dims} · ${info.liters}`;
 
+    // ocupação da área (cubagem), só depois de posicionada
     const s = m.container.stats();
-    $('stats').textContent = m.area
-        ? `Occupancy ${Math.round(s.ratio * 100)}% · ${s.used.toFixed(2)} of ${s.capacity.toFixed(2)} m³ · ` +
-          `${s.total} boxes (${s.count.red} red, ${s.count.green} green, ${s.count.blue} blue)`
-        : `Load space: ${s.capacity.toFixed(2)} m³ (${m.container.width} × ${m.container.depth} m, up to ${m.container.maxHeight} m high)`;
+    $('stats').hidden = !m.area;
+    $('stats').textContent = `Ocupação ${Math.round(s.ratio * 100)}% · ${s.total} ${s.total === 1 ? 'caixa' : 'caixas'}`;
 
-    $('btnRotate').hidden = mode !== 'picking';
-    $('btnClear').disabled = !m.area;
-    $('btnMove').disabled = !m.area;
-    $('btnScale').textContent = scale === 1 ? 'Scale: full size' : 'Scale: tabletop 1:4';
+    $('btnRotate').hidden = mode !== 'picking' || !m.area;
+    $('btnRotate').textContent = rotated ? 'Girar (90°)' : 'Girar';
+    $('btnClear').hidden = !m.area || s.total === 0;
+    $('btnMove').hidden = !m.area;
+    $('btnScale').textContent = scale === 1 ? 'Escala 1:1' : 'Escala 1:4';
     $('btnExit').hidden = !inAR;
 }
 
-// Mensagem de orientação, recalculada a cada quadro (só mexe no DOM se mudar).
+// Dica curta ou aviso, recalculado a cada quadro (só mexe no DOM se mudar).
+// Fica escondido quando não há nada útil a dizer: a cena já mostra o resto.
 function updateStatus() {
     const m = MODES[mode];
-    let text, warn = false;
+    const first = m.container.placed.length === 0;   // dicas só até a primeira caixa
+    let text = '', warn = false;
     if (!m.area) {
-        if (inAR) text = reticle.visible ? `Tap to place the ${m.areaName} on the detected surface.`
-                                         : 'Move the phone slowly to detect the floor or a table…';
-        else text = reticle.visible ? `Click (or tap) on the floor to place the ${m.areaName}.`
-                                    : `Point at the floor (mouse or touch) to place the ${m.areaName}.`;
+        if (inAR) text = reticle.visible ? `Toque para posicionar ${m.areaName}` : 'Mova o celular devagar para achar o chão';
+        else text = `Clique no chão para posicionar ${m.areaName}`;
     } else if (mode === 'cubing') {
-        if (evaluation) text = 'The preview shows where this box goes. Tap to stack it.';
-        else { text = 'No valid spot for this box on the pallet. Use "New box".'; warn = true; }
+        if (!evaluation) { text = 'Esta caixa não cabe no palete'; warn = true; }
+        else if (first) text = 'Toque para empilhar a caixa';
     } else if (!evaluation) {
-        text = inAR ? 'Aim the center of the screen at the truck bed.' : 'Point at the truck bed (mouse or touch).';
-    } else if (evaluation.ok) {
-        text = 'This spot is OK. Tap to place the box.';
-    } else {
-        text = 'Cannot place here: ' + reasonText(evaluation);
+        text = 'Mire na caçamba';
+    } else if (!evaluation.ok) {
+        text = reasonText(evaluation);
         warn = true;
+    } else if (first) {
+        text = 'Toque para colocar a caixa';
     }
     const el = $('status');
     if (el.textContent !== text) el.textContent = text;
+    el.hidden = !text;
     el.classList.toggle('warn', warn);
     $('crosshair').hidden = !(inAR && mode === 'picking' && m.area);
 }
 
+// Motivo de não poder colocar a caixa, em poucas palavras.
 function reasonText(ev) {
-    if (!ev) return 'aim at the truck bed.';
-    const cm = (v) => Math.round(v * 100);
+    if (!ev) return 'Mire na caçamba';
     switch (ev.reason) {
-        case 'outside': return 'outside the truck bed.';
-        case 'height': return `the stack would go above the ${cm(MODES[mode].container.maxHeight)} cm limit.`;
-        case 'color': return `a ${COLORS[nextBox.color].name.toLowerCase()} box cannot go on top of a ` +
-                             `${COLORS[ev.conflicts[0].box.color].name.toLowerCase()} box.`;
-        case 'support': return `not enough support underneath (at least ${MIN_SUPPORT * 100}% of the base).`;
+        case 'outside': return 'Fora da caçamba';
+        case 'height': return `Passa da altura máxima (${Math.round(MODES[mode].container.maxHeight * 100)} cm)`;
+        case 'color': return `Caixa ${COLORS[nextBox.color].name} não pode ficar sobre ${COLORS[ev.conflicts[0].box.color].name}`;
+        case 'support': return 'Sem apoio suficiente embaixo';
         default: return '';
     }
 }

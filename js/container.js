@@ -122,9 +122,16 @@ export class Container {
     }
 
     // Avalia a caixa centralizada no ponto local (x, z). Usado no módulo B,
-    // em que o operador escolhe a posição apontando a câmera.
+    // em que o operador escolhe a posição apontando a câmera. Se o ponto mirado
+    // está dentro da área mas a caixa sairia pela borda, ela é empurrada para
+    // dentro (encosta na parede); só é "fora" quando a mira está fora da área.
     evaluateAt(box, rotated, x, z) {
-        const { cx, cz } = this.cellAt(box, rotated, x, z);
+        let { cx, cz } = this.cellAt(box, rotated, x, z);
+        if (Math.abs(x) <= this.width / 2 && Math.abs(z) <= this.depth / 2) {
+            const { fx, fz } = this.footprint(box, rotated);
+            cx = Math.max(0, Math.min(cx, this.nx - fx));
+            cz = Math.max(0, Math.min(cz, this.nz - fz));
+        }
         return this.evaluate(box, cx, cz, rotated);
     }
 

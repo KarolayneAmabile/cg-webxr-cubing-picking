@@ -1,7 +1,6 @@
 .git
 .github
 deploy
-tests
 *.md
+docs
 especificacao.txt
-package.json

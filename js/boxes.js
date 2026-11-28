@@ -17,9 +17,9 @@ export const DIM_MAX = 0.55;
 // "rank" define a ordem de empilhamento: uma caixa só pode ficar sobre outra
 // de rank maior ou igual.
 export const COLORS = {
-    red:   { rank: 3, hex: 0xd63a3a, css: '#d63a3a', name: 'Red' },
-    green: { rank: 2, hex: 0x2fa84f, css: '#2fa84f', name: 'Green' },
-    blue:  { rank: 1, hex: 0x2f6fd6, css: '#2f6fd6', name: 'Blue' }
+    red:   { rank: 3, hex: 0xd63a3a, css: '#d63a3a', name: 'vermelha' },
+    green: { rank: 2, hex: 0x2fa84f, css: '#2fa84f', name: 'verde' },
+    blue:  { rank: 1, hex: 0x2f6fd6, css: '#2f6fd6', name: 'azul' }
 };
 
 export function classify(volume) {
@@ -53,6 +53,6 @@ export function describeBox(box) {
     const cm = (m) => Math.round(m * 100);
     return {
         dims: `${cm(box.width)} × ${cm(box.height)} × ${cm(box.depth)} cm`,
-        liters: `${(box.volume * 1000).toFixed(1)} L`
+        liters: `${(box.volume * 1000).toFixed(1).replace('.', ',')} L`
     };
 }

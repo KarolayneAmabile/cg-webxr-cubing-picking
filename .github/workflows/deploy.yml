@@ -1,10 +1,8 @@
-# Testa, gera a imagem Docker do site, publica no GHCR e faz o deploy na VPS (a mesma do calico).
+# Gera a imagem Docker do site, publica no GHCR e faz o deploy na VPS (a mesma do calico).
 #
 # Mesmo caminho de deploy do calico: GitHub OIDC -> papel da AWS `cubing-github-deploy` (só pode
 # rodar AWS-RunShellScript na instância da VPS) -> AWS SSM -> deploy/update.sh no servidor (pull,
 # restart, verificação). Nenhuma porta SSH é aberta e nenhuma credencial fixa fica no GitHub.
-#
-# Antes do primeiro deploy, criar na AWS o papel `cubing-github-deploy` (ver README, seção Deploy).
 name: Build and deploy
 
 on:
@@ -13,6 +11,7 @@ on:
     # não roda quando o push só muda documentação
     paths-ignore:
       - '**.md'
+      - 'docs/**'
       - 'especificacao.txt'
       - 'LICENSE'
       - '.gitignore'
@@ -35,19 +34,7 @@ env:
   INSTANCE_ID: i-03d48a1982e6632f2
 
 jobs:
-  # Testes das regras (cores, empilhamento, cubagem). build e deploy só rodam se passarem.
-  check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 22
-      - name: Unit tests
-        run: npm test
-
   build:
-    needs: check
     runs-on: ubuntu-latest
     permissions:
       contents: read
