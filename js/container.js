@@ -135,27 +135,6 @@ export class Container {
         return this.evaluate(box, cx, cz, rotated);
     }
 
-    // Procura automaticamente a melhor posição válida (módulo A). A heurística
-    // é a clássica "mais baixo, mais ao fundo, mais à esquerda": preenche o
-    // piso primeiro e só sobe quando precisa. Testa as duas orientações.
-    findBest(box) {
-        let best = null;
-        const orientations = box.width === box.depth ? [false] : [false, true];
-        for (const rotated of orientations) {
-            const { fx, fz } = this.footprint(box, rotated);
-            for (let cz = 0; cz + fz <= this.nz; cz++)
-                for (let cx = 0; cx + fx <= this.nx; cx++) {
-                    const r = this.evaluate(box, cx, cz, rotated);
-                    if (!r.ok) continue;
-                    if (!best || r.base < best.base - EPS ||
-                        (Math.abs(r.base - best.base) < EPS &&
-                         (cz < best.cz || (cz === best.cz && cx < best.cx))))
-                        best = r;
-                }
-        }
-        return best;
-    }
-
     // Registra a caixa na posição avaliada e atualiza o mapa de alturas.
     place(box, ev) {
         const top = ev.base + box.height;

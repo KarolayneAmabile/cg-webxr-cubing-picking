@@ -1,6 +1,6 @@
 # WebXR Augmented Reality for Load Cubing and Guided Picking
 
-Realidade aumentada no navegador para montar paletes e carregar caminhões. Sobre a imagem da câmera, o app mostra onde cada caixa deve ir e avisa quando um empilhamento não é permitido.
+Realidade aumentada no navegador para montar paletes e carregar caminhões. Sobre a imagem da câmera, você mira onde quer colocar cada caixa e o app avisa quando o empilhamento não é permitido.
 
 ![Caçamba destacando que a caixa vermelha não pode ficar sobre a azul](docs/cacamba.png)
 
@@ -8,8 +8,9 @@ Realidade aumentada no navegador para montar paletes e carregar caminhões. Sobr
 
 ## Funcionalidades
 
-- **Cubagem de palete:** posicione um palete virtual sobre o real. O app escolhe a posição de cada caixa, mostra uma prévia antes do toque e calcula a ocupação do volume. Com **Escolher posição**, você mira onde quer a caixa, como na caçamba, e o app só confere se ela pode ficar ali.
-- **Carga da caçamba:** mire onde quer colocar a caixa. Uma posição inválida fica amarela, junto com as caixas que impedem o empilhamento, e um aviso curto diz o motivo.
+- **Cubagem de palete:** posicione um palete virtual sobre o real e empilhe as caixas; o app calcula a ocupação do volume.
+- **Carga da caçamba:** o mesmo, numa caçamba de caminhão fixada no chão.
+- **Validação ao mirar:** uma prévia da caixa acompanha a mira. Uma posição inválida fica amarela, junto com as caixas que impedem o empilhamento, e um aviso curto diz o motivo.
 - **Caixas geradas na hora:** dimensões aleatórias, de 15 a 55 cm, com a cor definida pelo volume.
 - **Área estável:** o palete e a caçamba ficam presos ao mundo real por hit test e âncoras WebXR.
 - **Modo de simulação:** sem AR, o app roda no navegador do computador, com o mouse no lugar da câmera.
@@ -36,19 +37,19 @@ cd cg-webxr-cubing-picking
 python3 -m http.server 8000
 ```
 
-Abra <http://localhost:8000>, clique no chão para posicionar a área e arraste para girar a vista; R gira a caixa, N gera outra e P alterna, no palete, entre a sugestão e escolher a posição. Para usar o AR do celular com a versão local, rode `adb reverse tcp:8000 tcp:8000` com o celular ligado por USB e abra `localhost:8000` no Chrome dele.
+Abra <http://localhost:8000>, clique no chão para posicionar a área e arraste para girar a vista; R gira a caixa e N gera outra. Para usar o AR do celular com a versão local, rode `adb reverse tcp:8000 tcp:8000` com o celular ligado por USB e abra `localhost:8000` no Chrome dele.
 
 ## Como funciona
 
-![Palete com caixas empilhadas pela cubagem automática](docs/palete.png)
+![Palete com caixas empilhadas](docs/palete.png)
 
-O piso de cada área é um mapa de alturas em células de 5 cm, que guarda a altura de cada pilha e qual caixa está no topo. Com ele, o app sabe em qualquer ponto onde a caixa pousaria e o que ficaria embaixo dela. No palete, a busca testa todas as posições e as duas orientações e escolhe a mais baixa e mais ao fundo. Em 300 paletes simulados, a ocupação mediana foi de 59%, e cada busca leva cerca de 0,24 ms. Na caçamba, o raio do centro da tela percorre o mapa até tocar o topo de uma pilha ou o piso.
+O piso de cada área é um mapa de alturas em células de 5 cm, que guarda a altura de cada pilha e qual caixa está no topo. O raio do centro da tela percorre esse mapa até tocar o topo de uma pilha ou o piso, e assim o app sabe onde a caixa pousaria e o que ficaria embaixo dela, para validar as regras a cada quadro.
 
 Feito com [Three.js](https://threejs.org) r134 e a WebXR Device API (`immersive-ar` com hit test, âncoras e DOM overlay), em JavaScript puro, sem etapa de build. Todos os modelos (palete, caçamba e caixas) são gerados por código.
 
 ```
-js/main.js        cena, sessão WebXR, hit test e os dois modos
-js/container.js   mapa de alturas, validação e busca de posição
+js/main.js        cena, sessão WebXR, hit test, mira e os dois modos
+js/container.js   mapa de alturas e validação
 js/boxes.js       geração das caixas, cores e regra de empilhamento
 js/models.js      palete, caçamba e caixas
 ```

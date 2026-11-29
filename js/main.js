@@ -2,13 +2,11 @@
 // os dois módulos do enunciado e a interface.
 //
 //   Módulo A (cubagem): o operador aponta para um palete vazio, posiciona o
-//   palete virtual sobre ele e, a cada toque, o sistema aloca a próxima caixa
-//   na melhor posição, mostrando antes onde ela vai ficar. Com "Escolher
-//   posição", o operador mira onde quer a caixa, como na caçamba, e o sistema
-//   só valida.
+//   palete virtual sobre ele e empilha as caixas, mostrando a ocupação.
 //   Módulo B (caçamba): a caçamba é fixada numa posição detectada pelo hit
-//   test; o operador mira onde quer colocar a caixa e o sistema destaca quando
-//   não é possível empilhar ali.
+//   test.
+//   Nos dois, o operador mira onde quer colocar cada caixa e o sistema destaca
+//   quando não é possível empilhar ali.
 //
 // Sem suporte a AR (por exemplo, num computador), a mesma aplicação roda num
 // modo de simulação: o mouse faz o papel da câmera e um clique no chão virtual
@@ -44,11 +42,9 @@ const MODES = {
 
 let mode = 'cubing';
 let nextBox = randomBox();     // caixa que será colocada no próximo toque
-let rotated = false;           // caixa girada 90° pelo operador (quando ele escolhe a posição)
-let cubingManual = false;      // módulo A: o operador escolhe a posição mirando, em vez da sugestão
+let rotated = false;           // caixa girada 90° pelo operador
 let ghost = null;              // prévia da próxima caixa
 let evaluation = null;         // onde e se a próxima caixa pode ser colocada
-let suggestionDirty = true;    // módulo A: recalcular a posição sugerida
 let highlighted = [];          // caixas destacadas por impedirem o empilhamento
 let scale = 1;                 // 1 = tamanho real (chão); 0.25 = maquete (mesa)
 
@@ -204,7 +200,6 @@ function placeArea(position, hit) {
             else anchor.delete();
         }).catch(() => { /* sem âncora: a área fica na posição do hit test */ });
     }
-    suggestionDirty = true;
     updateUI();
 }
 
@@ -221,7 +216,6 @@ function resetAreas() {
     for (const m of Object.values(MODES)) removeArea(m);
     dropping.length = 0;
     highlighted = [];
-    suggestionDirty = true;
 }
 
 function clearBoxes() {
@@ -231,7 +225,6 @@ function clearBoxes() {
     m.area.meshes.clear();
     m.container.reset();
     highlighted = [];
-    suggestionDirty = true;
     updateUI();
 }
 
@@ -241,7 +234,6 @@ function clearBoxes() {
 function newBox() {
     nextBox = randomBox();
     rotated = false;
-    suggestionDirty = true;
     rebuildGhost();
     updateUI();
 }
@@ -313,18 +305,9 @@ function updateGhost() {
     if (!m.area) { ghost.visible = false; evaluation = null; return; }
     if (ghost.parent !== m.area.load) m.area.load.add(ghost);
 
-    if (mode === 'cubing' && !cubingManual) {
-        // Módulo A: o sistema escolhe a posição (e a rotação) da caixa.
-        if (suggestionDirty) {
-            evaluation = m.container.findBest(nextBox);
-            suggestionDirty = false;
-        }
-    } else {
-        // Módulo B, e o módulo A com "Escolher posição": o operador escolhe a
-        // posição mirando; o sistema só valida.
-        const p = aimPoint(m);
-        evaluation = p ? m.container.evaluateAt(nextBox, rotated, p.x, p.z) : null;
-    }
+    // O operador escolhe a posição mirando; o sistema só valida.
+    const p = aimPoint(m);
+    evaluation = p ? m.container.evaluateAt(nextBox, rotated, p.x, p.z) : null;
 
     if (!evaluation) { ghost.visible = false; return; }
     const c = m.container.center(evaluation, nextBox);
@@ -362,7 +345,7 @@ function onSelect() {
     if (evaluation && evaluation.ok) {
         commitBox(m, evaluation);
     } else {
-        toast(mode === 'cubing' && !cubingManual ? 'Esta caixa não cabe no palete' : reasonText(evaluation));
+        toast(reasonText(evaluation));
         if (navigator.vibrate) navigator.vibrate(150);
     }
 }
@@ -386,7 +369,6 @@ function setupInput() {
     window.addEventListener('keydown', (e) => {
         if (e.key === 'r' || e.key === 'R') rotateBox();
         if (e.key === 'n' || e.key === 'N') newBox();
-        if ((e.key === 'p' || e.key === 'P') && mode === 'cubing' && MODES.cubing.area) toggleCubingAim();
     });
 
     // Toques nos botões e na ajuda não devem virar "select" no AR.
@@ -495,10 +477,9 @@ function setupUI() {
     $('modeCubing').addEventListener('click', () => setMode('cubing'));
     $('modePicking').addEventListener('click', () => setMode('picking'));
     $('btnRotate').addEventListener('click', rotateBox);
-    $('btnAim').addEventListener('click', toggleCubingAim);
     $('btnNewBox').addEventListener('click', newBox);
     $('btnClear').addEventListener('click', clearBoxes);
-    $('btnMove').addEventListener('click', () => { removeArea(MODES[mode]); suggestionDirty = true; updateUI(); });
+    $('btnMove').addEventListener('click', () => { removeArea(MODES[mode]); updateUI(); });
     $('btnScale').addEventListener('click', toggleScale);
     $('btnExit').addEventListener('click', () => { const s = renderer.xr.getSession(); if (s) s.end(); });
     $('btnHelp').addEventListener('click', () => { $('help').hidden = !$('help').hidden; });
@@ -513,7 +494,7 @@ function setupUI() {
         `${sw('blue')}Azul: até ${L(Y_LIMIT)} L<br>` +
         'Empilhamento: mesma cor sobre mesma cor; azul sobre verde ou vermelha; verde sobre vermelha.';
 
-    const simText = 'No computador: clique no chão para posicionar, arraste para girar a vista, R gira a caixa, N gera outra e P alterna entre a sugestão e escolher a posição no palete.';
+    const simText = 'No computador: clique no chão para posicionar, arraste para girar a vista, R gira a caixa e N gera outra.';
     if ('xr' in navigator) {
         navigator.xr.isSessionSupported('immersive-ar').then((ok) => {
             $('support').textContent = ok
@@ -528,25 +509,12 @@ function setupUI() {
 function setMode(newMode) {
     mode = newMode;
     rotated = false;
-    suggestionDirty = true;
     if (ghost.parent) ghost.parent.remove(ghost);
     updateUI();
 }
 
-// O operador escolhe a posição: na caçamba sempre; no palete, com "Escolher posição".
-function aiming() { return mode === 'picking' || cubingManual; }
-
 function rotateBox() {
-    if (!aiming()) return;
     rotated = !rotated;
-    updateUI();
-}
-
-// Palete: alterna entre a posição sugerida pelo sistema e a escolhida mirando.
-function toggleCubingAim() {
-    cubingManual = !cubingManual;
-    rotated = false;
-    suggestionDirty = true;
     updateUI();
 }
 
@@ -573,9 +541,7 @@ function updateUI() {
     $('stats').hidden = !m.area;
     $('stats').textContent = `Ocupação ${Math.round(s.ratio * 100)}% · ${s.total} ${s.total === 1 ? 'caixa' : 'caixas'}`;
 
-    $('btnRotate').hidden = !aiming() || !m.area;
-    $('btnAim').hidden = mode !== 'cubing' || !m.area;
-    $('btnAim').textContent = cubingManual ? 'Usar sugestão' : 'Escolher posição';
+    $('btnRotate').hidden = !m.area;
     $('btnRotate').textContent = rotated ? 'Girar (90°)' : 'Girar';
     $('btnClear').hidden = !m.area || s.total === 0;
     $('btnMove').hidden = !m.area;
@@ -592,9 +558,6 @@ function updateStatus() {
     if (!m.area) {
         if (inAR) text = reticle.visible ? `Toque para posicionar ${m.areaName}` : 'Mova o celular devagar para achar o chão';
         else text = `Clique no chão para posicionar ${m.areaName}`;
-    } else if (mode === 'cubing' && !cubingManual) {
-        if (!evaluation) { text = 'Esta caixa não cabe no palete'; warn = true; }
-        else if (first) text = 'Toque para empilhar a caixa';
     } else if (!evaluation) {
         text = m.aim;
     } else if (!evaluation.ok) {
@@ -607,7 +570,7 @@ function updateStatus() {
     if (el.textContent !== text) el.textContent = text;
     el.hidden = !text;
     el.classList.toggle('warn', warn);
-    $('crosshair').hidden = !(inAR && aiming() && m.area);
+    $('crosshair').hidden = !(inAR && m.area);
 }
 
 // Motivo de não poder colocar a caixa, em poucas palavras.
